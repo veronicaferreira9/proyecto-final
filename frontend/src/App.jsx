@@ -1,122 +1,619 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+
+import { useEffect, useState } from 'react'
 import './App.css'
+import { apiRequest } from './services/api'
+
+import LoginScreen from './screens/LoginScreen'
+import RegisterScreen from './screens/RegisterScreen'
+import ForgotPasswordScreen from './screens/ForgotPasswordScreen'
+import ResetPasswordScreen from './screens/ResetPasswordScreen'
+import HomeScreen from './screens/HomeScreen'
+import WorkspaceScreen from './screens/WorkspaceScreen'
 
 function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+  const [screen, setScreen] = useState(() =>
+    localStorage.getItem('auth_token') ? 'restoring' : 'login'
   )
+
+  const [currentUser, setCurrentUser] = useState(null)
+  const [workspaces, setWorkspaces] = useState([])
+  const [selectedWorkspace, setSelectedWorkspace] = useState(null)
+
+  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [resetToken, setResetToken] = useState(null)
+
+  const [invitationToken, setInvitationToken] = useState(() =>
+    new URLSearchParams(window.location.search).get('acceptInvitation')
+  )
+
+  const [showCreateWorkspace, setShowCreateWorkspace] = useState(false)
+  const [workspaceName, setWorkspaceName] = useState('')
+  const [workspaceDescription, setWorkspaceDescription] = useState('')
+
+  // Detectar enlaces de correo y recuperar la sesión al iniciar
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+
+    const verificationToken = params.get('verifyEmail')
+    const passwordResetToken = params.get('resetPassword')
+
+    if (
+      verificationToken ||
+      passwordResetToken ||
+      params.get('acceptInvitation')
+    ) {
+      window.history.replaceState(
+        {},
+        document.title,
+        window.location.pathname
+      )
+    }
+
+    if (verificationToken) {
+      setScreen('verifying')
+
+      async function verifyEmail() {
+        try {
+          const data = await apiRequest(
+            `/auth/verify-email/${encodeURIComponent(verificationToken)}`
+          )
+
+          setMessage(data.message || 'Correo verificado correctamente.')
+          setScreen('login')
+        } catch (error) {
+          setMessage(error.message)
+          setScreen('login')
+        }
+      }
+
+      verifyEmail()
+      return
+    }
+
+    if (passwordResetToken) {
+      setResetToken(passwordResetToken)
+      setScreen('resetPassword')
+      return
+    }
+
+    const token = localStorage.getItem('auth_token')
+
+    if (!token) {
+      setScreen('login')
+      return
+    }
+
+    async function restoreSession() {
+      setLoading(true)
+
+      try {
+        const data = await apiRequest('/auth/profile')
+        const workspaceData = await apiRequest('/workspaces')
+
+        setCurrentUser(data.user)
+        setWorkspaces(workspaceData.workspaces || [])
+
+        if (invitationToken) {
+          await handleAcceptEmailInvitation()
+        }
+
+        setScreen('home')
+      } catch (error) {
+        localStorage.removeItem('auth_token')
+        setCurrentUser(null)
+        setWorkspaces([])
+        setSelectedWorkspace(null)
+        setMessage(error.message)
+        setScreen('login')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    restoreSession()
+  }, [])
+
+  async function loadWorkspaces() {
+    const data = await apiRequest('/workspaces')
+    const updatedWorkspaces = data.workspaces || []
+
+    setWorkspaces(updatedWorkspaces)
+
+    return updatedWorkspaces
+  }
+
+  async function handleAcceptEmailInvitation() {
+    if (!invitationToken) return
+
+    try {
+      const data = await apiRequest('/workspaces/invitations/accept-email', {
+        method: 'POST',
+        body: JSON.stringify({
+          token: invitationToken,
+        }),
+      })
+
+      setMessage(data.message || 'Te uniste al workspace correctamente.')
+      setInvitationToken(null)
+
+      await loadWorkspaces()
+    } catch (error) {
+      setMessage(error.message)
+    }
+  }
+
+  async function handleLogin(event) {
+    event.preventDefault()
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const formData = new FormData(event.currentTarget)
+
+      const data = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: formData.get('email'),
+          password: formData.get('password'),
+        }),
+      })
+
+      localStorage.setItem('auth_token', data.token)
+      setCurrentUser(data.user)
+
+      await loadWorkspaces()
+
+      if (invitationToken) {
+        await handleAcceptEmailInvitation()
+      }
+
+      setScreen('home')
+    } catch (error) {
+      localStorage.removeItem('auth_token')
+      setCurrentUser(null)
+      setWorkspaces([])
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleRegister(event) {
+    event.preventDefault()
+    setMessage('')
+
+    const formData = new FormData(event.currentTarget)
+    const password = formData.get('password')
+    const confirmPassword = formData.get('confirmPassword')
+
+    if (password !== confirmPassword) {
+      setMessage('Las contraseñas no coinciden.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const data = await apiRequest('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: formData.get('name'),
+          email: formData.get('email'),
+          password,
+        }),
+      })
+
+      localStorage.removeItem('auth_token')
+      setCurrentUser(null)
+      setWorkspaces([])
+      setSelectedWorkspace(null)
+
+      setMessage(
+        data.message || 'Revisá tu correo para verificar tu cuenta.'
+      )
+
+      setScreen('login')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleResendVerification(event) {
+    event.preventDefault()
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const formData = new FormData(event.currentTarget)
+
+      const data = await apiRequest('/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: formData.get('email'),
+        }),
+      })
+
+      setMessage(
+        data.message ||
+        'Si existe una cuenta pendiente de verificación, recibirás un nuevo correo.'
+      )
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleForgotPassword(event) {
+    event.preventDefault()
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const formData = new FormData(event.currentTarget)
+
+      const data = await apiRequest('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: formData.get('email'),
+        }),
+      })
+
+      setMessage(
+        data.message ||
+        'Si la cuenta existe, recibirás un correo con las instrucciones.'
+      )
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleResetPassword(event) {
+    event.preventDefault()
+    setMessage('')
+
+    const formData = new FormData(event.currentTarget)
+    const password = formData.get('password')
+    const confirmPassword = formData.get('confirmPassword')
+
+    if (password !== confirmPassword) {
+      setMessage('Las contraseñas no coinciden.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const data = await apiRequest(
+        `/auth/reset-password/${encodeURIComponent(resetToken)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        }
+      )
+
+      setResetToken(null)
+      setMessage(
+        data.message ||
+        'Tu contraseña fue cambiada correctamente. Ya podés iniciar sesión.'
+      )
+      setScreen('login')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleOpenCreateWorkspace() {
+    setWorkspaceName('')
+    setWorkspaceDescription('')
+    setMessage('')
+    setShowCreateWorkspace(true)
+  }
+
+  function handleCloseCreateWorkspace() {
+    setShowCreateWorkspace(false)
+    setWorkspaceName('')
+    setWorkspaceDescription('')
+  }
+
+  async function handleCreateWorkspace(event) {
+    event.preventDefault()
+
+    const name = workspaceName.trim()
+    const description = workspaceDescription.trim()
+
+    if (!name) {
+      setMessage('Ingresá un nombre para el workspace.')
+      return
+    }
+
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const createdData = await apiRequest('/workspaces', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          description,
+        }),
+      })
+
+      const createdWorkspace = createdData.workspace
+      const updatedWorkspaces = await loadWorkspaces()
+
+      const workspaceWithRole = updatedWorkspaces.find(
+        (workspace) => workspace._id === createdWorkspace._id
+      )
+
+      if (!workspaceWithRole) {
+        throw new Error(
+          'El workspace se creó, pero no se pudo recuperar de la lista.'
+        )
+      }
+
+      setSelectedWorkspace(workspaceWithRole)
+      setShowCreateWorkspace(false)
+      setWorkspaceName('')
+      setWorkspaceDescription('')
+      setScreen('workspace')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleSelectWorkspace(workspace) {
+    setSelectedWorkspace(workspace)
+    setMessage('')
+    setScreen('workspace')
+  }
+
+  function handleLogout() {
+    localStorage.removeItem('auth_token')
+
+    setCurrentUser(null)
+    setWorkspaces([])
+    setSelectedWorkspace(null)
+    setShowCreateWorkspace(false)
+    setMessage('')
+    setScreen('login')
+  }
+
+  if (screen === 'restoring') {
+    return (
+      <main className="auth-layout">
+        <section className="auth-main">
+          <div className="auth-card">
+            <h2>Slack</h2>
+            <p>Restaurando tu sesión...</p>
+          </div>
+        </section>
+      </main>
+    )
+  }
+
+  if (screen === 'verifying') {
+    return (
+      <main className="auth-layout">
+        <section className="auth-main">
+          <div className="auth-card">
+            <h2>Verificando tu correo electrónico...</h2>
+            <p>Estamos confirmando tu dirección. Esperá un momento.</p>
+          </div>
+        </section>
+      </main>
+    )
+  }
+
+  if (screen === 'login') {
+    return (
+      <LoginScreen
+        onSubmit={handleLogin}
+        onRegister={() => {
+          setMessage('')
+          setScreen('register')
+        }}
+        onForgotPassword={() => {
+          setMessage('')
+          setScreen('forgotPassword')
+        }}
+        onResendVerification={handleResendVerification}
+        message={message}
+        loading={loading}
+      />
+    )
+  }
+
+  if (screen === 'register') {
+    return (
+      <RegisterScreen
+        onSubmit={handleRegister}
+        onLogin={() => {
+          setMessage('')
+          setScreen('login')
+        }}
+        message={message}
+        loading={loading}
+      />
+    )
+  }
+
+  if (screen === 'forgotPassword') {
+    return (
+      <ForgotPasswordScreen
+        onSubmit={handleForgotPassword}
+        onLogin={() => {
+          setMessage('')
+          setScreen('login')
+        }}
+        message={message}
+        loading={loading}
+      />
+    )
+  }
+
+  if (screen === 'resetPassword') {
+    return (
+      <ResetPasswordScreen
+        onSubmit={handleResetPassword}
+        message={message}
+        loading={loading}
+      />
+    )
+  }
+
+  if (screen === 'home') {
+    return (
+      <>
+        <HomeScreen
+          workspaces={workspaces}
+          onSelectWorkspace={handleSelectWorkspace}
+          onCreateWorkspace={handleOpenCreateWorkspace}
+          onLogout={handleLogout}
+          message={message}
+          loading={loading}
+        />
+
+        {showCreateWorkspace && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '20px',
+              zIndex: 1000,
+            }}
+          >
+            <form
+              onSubmit={handleCreateWorkspace}
+              style={{
+                backgroundColor: '#ffffff',
+                color: '#222222',
+                width: '100%',
+                maxWidth: '440px',
+                padding: '28px',
+                borderRadius: '12px',
+                boxShadow: '0 12px 40px rgba(0,0,0,0.2)',
+              }}
+            >
+              <h2 style={{ marginTop: 0 }}>Crear workspace</h2>
+
+              <p>Elegí un nombre para tu espacio de trabajo.</p>
+
+              <label
+                htmlFor="workspace-name"
+                style={{ display: 'block', marginBottom: '8px' }}
+              >
+                Nombre del workspace
+              </label>
+
+              <input
+                id="workspace-name"
+                name="name"
+                type="text"
+                value={workspaceName}
+                onChange={(event) => setWorkspaceName(event.target.value)}
+                placeholder="Ej.: Mi equipo"
+                maxLength={80}
+                required
+                autoFocus
+                style={{
+                  boxSizing: 'border-box',
+                  width: '100%',
+                  padding: '12px',
+                  marginBottom: '18px',
+                  border: '1px solid #cccccc',
+                  borderRadius: '6px',
+                }}
+              />
+
+              <label
+                htmlFor="workspace-description"
+                style={{ display: 'block', marginBottom: '8px' }}
+              >
+                Descripción (opcional)
+              </label>
+
+              <textarea
+                id="workspace-description"
+                name="description"
+                value={workspaceDescription}
+                onChange={(event) =>
+                  setWorkspaceDescription(event.target.value)
+                }
+                placeholder="¿Para qué vas a usar este espacio?"
+                rows={3}
+                maxLength={300}
+                style={{
+                  boxSizing: 'border-box',
+                  width: '100%',
+                  padding: '12px',
+                  marginBottom: '22px',
+                  border: '1px solid #cccccc',
+                  borderRadius: '6px',
+                  resize: 'vertical',
+                  fontFamily: 'inherit',
+                }}
+              />
+
+              {message && (
+                <p role="alert" style={{ color: '#b42318' }}>
+                  {message}
+                </p>
+              )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={handleCloseCreateWorkspace}
+                  disabled={loading}
+                >
+                  Cancelar
+                </button>
+
+                <button type="submit" disabled={loading}>
+                  {loading ? 'Creando...' : 'Crear workspace'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </>
+    )
+  }
+
+  if (screen === 'workspace' && selectedWorkspace) {
+    return (
+      <WorkspaceScreen
+        workspace={selectedWorkspace}
+        currentUser={currentUser}
+        onBack={() => setScreen('home')}
+      />
+    )
+  }
+
+  return null
 }
 
 export default App
+
+
