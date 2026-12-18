@@ -15,8 +15,19 @@ dotenv.config()
 
 const app = express()
 
+const allowedOrigins = [
+    process.env.FRONTEND_URL,
+    'http://localhost:5173'
+]
+
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173'
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin) || /^https:\/\/proyecto-final-[a-z0-9-]+-veronica-ferreira\.vercel\.app$/.test(origin)) {
+            callback(null, true)
+        } else {
+            callback(new Error('No permitido por CORS'))
+        }
+    }
 }))
 
 app.use(express.json())
