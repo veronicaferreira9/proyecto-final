@@ -1,29 +1,28 @@
-
-import sgMail from '@sendgrid/mail'
+import nodemailer from 'nodemailer'
 
 export const sendEmail = async ({ to, subject, html, text }) => {
     try {
-        sgMail.setApiKey(process.env.SENDGRID_API_KEY)
+        const transporter = nodemailer.createTransport({
+            service: 'gmail',
+            auth: {
+                user: process.env.GMAIL_USER,
+                pass: process.env.GMAIL_APP_PASSWORD
+            }
+        })
 
-        const [response] = await sgMail.send({
+        const response = await transporter.sendMail({
+            from: `"Slack" <${process.env.GMAIL_USER}>`,
             to,
-            from: {
-                email: 'ferreiraveronica9@hotmail.com',
-                name: 'Slack'
-            },
             subject,
             html,
             text
         })
 
-        console.log('Correo enviado correctamente:', response.statusCode)
+        console.log('Correo enviado correctamente:', response.messageId)
 
         return response
     } catch (error) {
-        console.error(
-            'Error al enviar el correo:',
-            error.response?.body || error.message
-        )
+        console.error('Error al enviar el correo:', error.message)
         throw error
     }
 }
