@@ -1,10 +1,10 @@
 
 import { Resend } from 'resend'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
-
 export const sendEmail = async ({ to, subject, html, text }) => {
     try {
+        const resend = new Resend(process.env.RESEND_API_KEY)
+
         const { data, error } = await resend.emails.send({
             from: 'Slack <onboarding@resend.dev>',
             to,
@@ -25,3 +25,4 @@ export const sendEmail = async ({ to, subject, html, text }) => {
         throw error
     }
 }
+
