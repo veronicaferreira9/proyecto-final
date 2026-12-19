@@ -1,28 +1,29 @@
 
-import { Resend } from 'resend'
+import sgMail from '@sendgrid/mail'
 
 export const sendEmail = async ({ to, subject, html, text }) => {
     try {
-        const resend = new Resend(process.env.RESEND_API_KEY)
+        sgMail.setApiKey(process.env.SENDGRID_API_KEY)
 
-        const { data, error } = await resend.emails.send({
-            from: 'Slack <onboarding@resend.dev>',
+        const [response] = await sgMail.send({
             to,
+            from: {
+                email: 'ferreiraveronica9@hotmail.com',
+                name: 'Slack'
+            },
             subject,
             html,
             text
         })
 
-        if (error) {
-            throw new Error(error.message)
-        }
+        console.log('Correo enviado correctamente:', response.statusCode)
 
-        console.log('Correo enviado correctamente:', data.id)
-
-        return data
+        return response
     } catch (error) {
-        console.error('Error al enviar el correo:', error.message)
+        console.error(
+            'Error al enviar el correo:',
+            error.response?.body || error.message
+        )
         throw error
     }
 }
-
