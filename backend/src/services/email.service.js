@@ -1,26 +1,46 @@
-import nodemailer from 'nodemailer'
 
 export const sendEmail = async ({ to, subject, html, text }) => {
     try {
-        const transporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: {
-                user: process.env.GMAIL_USER,
-                pass: process.env.GMAIL_APP_PASSWORD
-            }
+        const apiKey = process.env.BREVO_API_KEY
+
+        if (!apiKey) {
+            throw new Error('Falta configurar BREVO_API_KEY')
+        }
+
+        const recipients = (Array.isArray(to) ? to : [to]).map(recipient =>
+            typeof recipient === 'string'
+                ? { email: recipient }
+                : recipient
+        )
+
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                'accept': 'application/json',
+                'api-key': apiKey,
+                'content-type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender: {
+                    name: 'Proyecto-final',
+                    email: 'veronicaferreira413@gmail.com'
+                },
+                to: recipients,
+                subject,
+                ...(html && { htmlContent: html }),
+                ...(text && { textContent: text })
+            })
         })
 
-        const response = await transporter.sendMail({
-            from: `"Slack" <${process.env.GMAIL_USER}>`,
-            to,
-            subject,
-            html,
-            text
-        })
+        const data = await response.json()
 
-        console.log('Correo enviado correctamente:', response.messageId)
+        if (!response.ok) {
+            throw new Error(data.message || `Error HTTP ${response.status}`)
+        }
 
-        return response
+        console.log('Correo enviado correctamente:', data.messageId)
+
+        return data
     } catch (error) {
         console.error('Error al enviar el correo:', error.message)
         throw error
