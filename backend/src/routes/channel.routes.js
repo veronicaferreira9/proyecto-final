@@ -6,13 +6,14 @@ import {
     updateChannel,
     archiveChannel,
     getArchivedChannels,
-    restoreChannel
+    restoreChannel,
+    deleteChannel
 } from '../controllers/channel.controller.js'
 import authMiddleware from '../middlewares/auth.middleware.js'
 
 const router = express.Router()
 
-// Crear canal
+// Crear un canal
 router.post('/:workspaceId/channels', authMiddleware, createChannel)
 
 // Obtener canales activos
@@ -30,6 +31,7 @@ router.patch('/:workspaceId/channels/:channelId', authMiddleware, updateChannel)
 // Archivar canal
 router.patch('/:workspaceId/channels/:channelId/archive', authMiddleware, archiveChannel)
 
+// Eliminar canal y sus mensajes (Owner o Admin)
+router.delete('/:workspaceId/channels/:channelId', authMiddleware, deleteChannel)
+
 export default router
-
-

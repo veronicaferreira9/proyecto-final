@@ -19,6 +19,7 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
   const [invitationMessage, setInvitationMessage] = useState('')
   const [roleMessage, setRoleMessage] = useState('')
   const [updatingMemberId, setUpdatingMemberId] = useState(null)
+  const [deletingChannelId, setDeletingChannelId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -219,6 +220,36 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
     }
   }
 
+  async function handleDeleteChannel(channel) {
+    if (!canManageChannels || deletingChannelId) return
+
+    const confirmed = window.confirm(
+      `¿Querés eliminar permanentemente el canal "#${channel.name}"?\n\nTambién se eliminarán todos los mensajes de este canal. Esta acción no se puede deshacer.`
+    )
+
+    if (!confirmed) return
+
+    setDeletingChannelId(channel._id)
+    setError('')
+
+    try {
+      await apiRequest(
+        `/workspaces/${workspaceId}/channels/${channel._id}`,
+        { method: 'DELETE' }
+      )
+
+      await loadChannels()
+      setNewMessage('')
+      setEditingMessage(null)
+      setEditContent('')
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeletingChannelId(null)
+    }
+  }
+
   async function handleDeleteMessage(messageId) {
     if (!window.confirm('¿Querés eliminar este mensaje?')) return
 
@@ -354,13 +385,26 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
                   </button>
 
                   {canManageChannels && (
-                    <button
-                      className="slack-channel-archive"
-                      title="Archivar canal"
-                      onClick={() => handleArchiveChannel(channel._id)}
-                    >
-                      ⋯
-                    </button>
+                    <>
+                      <button
+                        className="slack-channel-archive"
+                        title="Archivar canal"
+                        onClick={() => handleArchiveChannel(channel._id)}
+                        disabled={deletingChannelId === channel._id}
+                      >
+                        ⋯
+                      </button>
+
+                      <button
+                        type="button"
+                        className="slack-channel-delete"
+                        title="Eliminar canal"
+                        onClick={() => handleDeleteChannel(channel)}
+                        disabled={deletingChannelId === channel._id}
+                      >
+                        {deletingChannelId === channel._id ? '...' : '×'}
+                      </button>
+                    </>
                   )}
                 </div>
               ))}

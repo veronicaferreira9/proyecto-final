@@ -682,3 +682,43 @@
   display: flex;
   flex-direction: column;
 }
+
+
+/* ===== ELIMINAR CANALES ===== */
+
+.slack-channel-delete {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: transparent;
+  color: #9a6878;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.slack-channel-delete:hover:not(:disabled) {
+  background: #f3dfe7;
+  color: #a52e50;
+}
+
+.slack-channel-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.slack-channel-row.selected .slack-channel-delete {
+  color: #f0d9e8;
+}
+
+.slack-channel-row.selected .slack-channel-delete:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: white;
+}
+
+.slack-channel-archive:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -5,7 +5,8 @@ import {
     getMyWorkspaces,
     getWorkspaceMembers,
     updateMemberRole,
-    removeWorkspaceMember
+    removeWorkspaceMember,
+    deleteWorkspace
 } from '../controllers/workspace.controller.js'
 import authMiddleware from '../middlewares/auth.middleware.js'
 
@@ -17,7 +18,10 @@ router.post('/', authMiddleware, createWorkspace)
 // Obtener mis workspaces
 router.get('/', authMiddleware, getMyWorkspaces)
 
-// Obtener miembros de un workspace
+// Eliminar workspace (solo Owner)
+router.delete('/:workspaceId', authMiddleware, deleteWorkspace)
+
+// Obtener los miembros de un workspace
 router.get('/:workspaceId/members', authMiddleware, getWorkspaceMembers)
 
 // Cambiar el rol de un integrante (solo Owner)
@@ -27,3 +31,4 @@ router.patch('/:workspaceId/members/:memberId/role', authMiddleware, updateMembe
 router.delete('/:workspaceId/members/:memberId', authMiddleware, removeWorkspaceMember)
 
 export default router
+

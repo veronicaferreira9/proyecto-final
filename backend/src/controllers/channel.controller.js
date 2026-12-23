@@ -1,6 +1,8 @@
 
+import mongoose from 'mongoose'
 import Channel from '../models/Channel.js'
 import Member from '../models/Member.js'
+import Message from '../models/Message.js'
 
 // Crear un canal dentro de un workspace
 export const createChannel = async (req, res) => {
@@ -193,8 +195,7 @@ export const archiveChannel = async (req, res) => {
         })
     } catch (error) {
         res.status(500).json({
-            message: 'Error al archivar el canal',
-            error: error.message
+            message: 'Error al archivar el canal'
         })
     }
 }
@@ -281,9 +282,69 @@ export const restoreChannel = async (req, res) => {
         })
     } catch (error) {
         res.status(500).json({
-            message: 'Error al restaurar el canal',
-            error: error.message
+            message: 'Error al restaurar el canal'
         })
+    }
+}
+
+// Eliminar un canal y sus mensajes (Owner o Admin)
+export const deleteChannel = async (req, res) => {
+    const session = await mongoose.startSession()
+
+    try {
+        const { workspaceId, channelId } = req.params
+
+        await session.withTransaction(async () => {
+            const membership = await Member.findOne({
+                user: req.user.id,
+                workspace: workspaceId,
+                status: 'active'
+            }).session(session)
+
+            if (!membership) {
+                const error = new Error('No tenés acceso a este workspace')
+                error.status = 403
+                throw error
+            }
+
+            if (!['owner', 'admin'].includes(membership.role)) {
+                const error = new Error('No tenés permisos para eliminar canales')
+                error.status = 403
+                throw error
+            }
+
+            const channel = await Channel.findOne({
+                _id: channelId,
+                workspace: workspaceId
+            }).session(session)
+
+            if (!channel) {
+                const error = new Error('Canal no encontrado')
+                error.status = 404
+                throw error
+            }
+
+            await Message.deleteMany({
+                channel: channelId
+            }).session(session)
+
+            await Channel.deleteOne({
+                _id: channelId,
+                workspace: workspaceId
+            }).session(session)
+        })
+
+        res.status(200).json({
+            message: 'Canal y sus mensajes eliminados correctamente'
+        })
+    } catch (error) {
+        res.status(error.status || 500).json({
+            message: error.status
+                ? error.message
+                : 'Error al eliminar el canal'
+        })
+    } finally {
+        await session.endSession()
     }
 }
 

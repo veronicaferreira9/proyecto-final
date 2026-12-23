@@ -1,47 +1,72 @@
-# proyecto-final
+# Proyecto Final
 
-# Proyecto Final – API CRUD con MongoDB
+Aplicación web de comunicación y gestión de espacios de trabajo, inspirada en Slack. Permite registrar usuarios, iniciar sesión, crear espacios de trabajo, administrar miembros y canales, intercambiar mensajes y gestionar invitaciones y notificaciones.
 
-## Descripción
+## Aplicación publicada
 
-Aplicación backend desarrollada con Node.js y Express que permite gestionar productos, categorías y usuarios mediante operaciones CRUD (crear, consultar, actualizar y eliminar).
-
-La aplicación utiliza MongoDB como base de datos y Mongoose para modelar los datos y establecer relaciones entre productos y categorías.
-
-También incorpora autenticación mediante JWT, cifrado de contraseñas mediante Bcryptjs y middleware para proteger las rutas.
+- **Frontend:** https://proyecto-final-gold-ten.vercel.app
+- **Backend:** https://proyecto-final-az3v.onrender.com
+- **Repositorio:** https://github.com/veronicaferreira9/proyecto-final
 
 ## Tecnologías utilizadas
 
+### Frontend
+- React
+- Vite
+- JavaScript
+- CSS
+
+### Backend
 - Node.js
 - Express 5
 - MongoDB
 - Mongoose
-- JavaScript (ES Modules)
 - JSON Web Token (JWT)
-- Bcryptjs
-- Dotenv
-- Nodemailer
+- bcryptjs
+
+### Servicios externos
+- Brevo API para el envío de correos electrónicos.
 
 ## Estructura del proyecto
 
-El backend se encuentra organizado dentro de la carpeta `backend`, con separación de responsabilidades:
-
-- `src/models`: modelos de datos.
-- `src/controllers`: lógica de las operaciones CRUD.
-- `src/routes`: definición de rutas.
-- `src/middlewares`: middleware de autenticación.
-- `src/config`: configuración y conexión con MongoDB.
-- `src/server.js`: configuración y ejecución del servidor.
-
-## Instalación
-
-Clonar el repositorio:
-
-```bash
-git clone URL_DEL_REPOSITORIO
+```text
+proyecto-final/
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── ...
+│   └── package.json
+│
+├── backend/
+│   ├── src/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   └── server.js
+│   └── package.json
+│
+└── README.md
 ```
 
-Ingresar a la carpeta del backend:
+## Instalación y ejecución local
+
+Se necesita tener instalado Node.js y contar con una base de datos MongoDB.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/veronicaferreira9/proyecto-final.git
+cd proyecto-final
+```
+
+### 2. Configurar el backend
+
+Ingresar a la carpeta:
 
 ```bash
 cd backend
@@ -53,157 +78,313 @@ Instalar las dependencias:
 npm install
 ```
 
-### Variables de entorno
+Crear un archivo `.env` dentro de la carpeta `backend`, tomando como referencia las siguientes variables:
 
-Crear un archivo `.env` dentro de la carpeta `backend` y configurar las siguientes variables con los datos correspondientes:
+```env
+PORT=8081
+MONGO_URI=tu_conexion_a_mongodb
+JWT_SECRET=tu_secreto_jwt
+FRONTEND_URL=http://localhost:5173
+BREVO_API_KEY=tu_clave_de_brevo
+```
 
-- `PORT`: puerto del servidor.
-- `MONGO_URI`: cadena de conexión a MongoDB.
-- `JWT_SECRET`: clave secreta para JWT.
-- `FRONTEND_URL`: URL del frontend.
-- `GMAIL_USER`: correo utilizado para enviar emails.
-- `GMAIL_PASSWORD`: contraseña de aplicación de Gmail.
+**Descripción de las variables:**
 
-Estas variables permiten configurar el servidor, la conexión con MongoDB, la autenticación JWT, el origen del frontend y el servicio de correo electrónico.
+| Variable | Descripción |
+|---|---|
+| `PORT` | Puerto en el que se ejecuta el servidor. |
+| `MONGO_URI` | Cadena de conexión a MongoDB. |
+| `JWT_SECRET` | Clave secreta utilizada para firmar los tokens JWT. |
+| `FRONTEND_URL` | URL del frontend para la configuración de CORS. |
+| `BREVO_API_KEY` | Clave de acceso a la API de Brevo para el servicio de correo. |
 
-No subir el archivo `.env` a GitHub ni compartir credenciales privadas. Para documentar la configuración, utilizar un archivo `.env.example` con valores de ejemplo.
+No compartir ni subir el archivo `.env` al repositorio. Se deben utilizar credenciales propias y mantenerlas privadas.
 
-## Ejecución
+Iniciar el servidor:
 
-Iniciar el servidor en modo desarrollo:
+```bash
+node src/server.js
+```
+
+El backend estará disponible en:
+
+```text
+http://localhost:8081
+```
+
+### 3. Configurar el frontend
+
+Abrir otra terminal e ingresar a la carpeta:
+
+```bash
+cd frontend
+```
+
+Instalar las dependencias:
+
+```bash
+npm install
+```
+
+Crear un archivo `.env` con la URL del backend:
+
+```env
+VITE_API_URL=http://localhost:8081/api
+```
+
+Iniciar el frontend:
 
 ```bash
 npm run dev
 ```
 
-Iniciar el servidor normalmente:
+La aplicación estará disponible en:
 
-```bash
-npm start
+```text
+http://localhost:5173
 ```
 
-El servidor utiliza el puerto 8081 por defecto, salvo que se configure otro mediante `PORT`.
+## Autenticación
 
-## Endpoints
+Las rutas de autenticación utilizan el prefijo:
 
-### Autenticación
-
-| Método | Endpoint | Descripción |
-| ------ | -------- | ----------- |
-| POST | `/api/auth/register` | Registrar usuario |
-| POST | `/api/auth/login` | Iniciar sesión |
-| GET | `/api/auth/verify-email/:token` | Verificar correo electrónico |
-| POST | `/api/auth/resend-verification` | Reenviar verificación |
-| POST | `/api/auth/forgot-password` | Solicitar recuperación de contraseña |
-| POST | `/api/auth/reset-password/:token` | Restablecer contraseña |
-| GET | `/api/auth/profile` | Obtener perfil del usuario autenticado |
-
-### Productos
-
-Todas las rutas CRUD de productos requieren autenticación mediante JWT.
+```text
+/api/auth
+```
 
 | Método | Endpoint | Descripción |
-| ------ | -------- | ----------- |
-| POST | `/api/products` | Crear producto |
-| GET | `/api/products` | Obtener todos los productos |
-| GET | `/api/products/:id` | Obtener producto por ID |
-| PUT | `/api/products/:id` | Actualizar producto |
-| DELETE | `/api/products/:id` | Eliminar producto |
+|---|---|---|
+| POST | `/register` | Registrar un usuario. |
+| POST | `/login` | Iniciar sesión. |
+| GET | `/verify-email/:token` | Verificar el correo electrónico. |
+| POST | `/resend-verification` | Solicitar nuevamente la verificación. |
+| POST | `/forgot-password` | Solicitar recuperación de contraseña. |
+| POST | `/reset-password/:token` | Restablecer la contraseña. |
+| GET | `/profile` | Obtener el perfil del usuario autenticado. |
 
-### Categorías
+### Ejemplo: registrar un usuario
 
-Todas las rutas CRUD de categorías requieren autenticación mediante JWT.
+`POST /api/auth/register`
 
-| Método | Endpoint | Descripción |
-| ------ | -------- | ----------- |
-| POST | `/api/categories` | Crear categoría |
-| GET | `/api/categories` | Obtener todas las categorías |
-| GET | `/api/categories/:id` | Obtener categoría por ID |
-| PUT | `/api/categories/:id` | Actualizar categoría |
-| DELETE | `/api/categories/:id` | Eliminar categoría |
+```json
+{
+  "name": "Usuario de prueba",
+  "email": "usuario@example.com",
+  "password": "Password123!"
+}
+```
 
-### Usuarios
+### Ejemplo: iniciar sesión
 
-Las operaciones sobre el perfil requieren autenticación mediante JWT y permiten gestionar la propia cuenta del usuario autenticado.
+`POST /api/auth/login`
 
-| Método | Endpoint | Descripción |
-| ------ | -------- | ----------- |
-| POST | `/api/auth/register` | Crear usuario mediante registro |
-| GET | `/api/users/me` | Consultar perfil propio |
-| PUT | `/api/users/me` | Actualizar perfil propio |
-| DELETE | `/api/users/me` | Eliminar cuenta propia |
+```json
+{
+  "email": "usuario@example.com",
+  "password": "Password123!"
+}
+```
 
-### Autenticación de rutas protegidas
+El inicio de sesión requiere que el correo electrónico esté verificado.
 
-Para acceder a las rutas protegidas, enviar el token JWT en el encabezado:
+Las rutas protegidas requieren autenticación mediante un token JWT:
 
-```http
+```text
 Authorization: Bearer TU_TOKEN
 ```
 
-El token se obtiene al iniciar sesión mediante `/api/auth/login`.
+## Espacios de trabajo
 
-## Ejemplos de peticiones
+Las rutas de espacios de trabajo utilizan el prefijo:
 
-### Registrar un usuario
+```text
+/api/workspaces
+```
 
-POST `/api/auth/register`
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/` | Crear un espacio de trabajo. |
+| GET | `/` | Obtener los espacios de trabajo del usuario. |
+| DELETE | `/:workspaceId` | Eliminar un espacio de trabajo. |
+| GET | `/:workspaceId/members` | Obtener los miembros. |
+| PATCH | `/:workspaceId/members/:memberId/role` | Modificar el rol de un miembro. |
+| DELETE | `/:workspaceId/members/:memberId` | Quitar un miembro del espacio. |
+
+### Ejemplo: crear un espacio de trabajo
+
+`POST /api/workspaces`
 
 ```json
 {
-    "name": "Usuario de prueba",
-    "email": "usuario@example.com",
-    "password": "Password123"
+  "name": "Equipo de desarrollo",
+  "description": "Espacio de trabajo para el equipo."
 }
 ```
 
-### Crear una categoría
+El usuario que crea el espacio queda registrado como propietario (`owner`).
 
-POST `/api/categories`
+### Roles y permisos
+
+- **Owner:** propietario del espacio de trabajo. Puede administrar el espacio y sus miembros.
+- **Admin:** puede administrar canales y gestionar determinadas acciones sobre los miembros.
+- **Member:** participa en los canales y conversaciones del espacio.
+
+## Canales
+
+Los canales pertenecen a un espacio de trabajo y utilizan el siguiente prefijo:
+
+```text
+/api/workspaces/:workspaceId/channels
+```
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/` | Crear un canal. |
+| GET | `/` | Obtener los canales activos. |
+| GET | `/archived` | Obtener los canales archivados. |
+| PATCH | `/:channelId` | Modificar nombre o descripción. |
+| PATCH | `/:channelId/archive` | Archivar un canal. |
+| PATCH | `/:channelId/restore` | Restaurar un canal. |
+| DELETE | `/:channelId` | Eliminar un canal y sus mensajes. |
+
+### Ejemplo: crear un canal
+
+`POST /api/workspaces/ID_DEL_WORKSPACE/channels`
 
 ```json
 {
-    "name": "Electrónica",
-    "description": "Productos electrónicos y accesorios"
+  "name": "general",
+  "description": "Canal general del equipo."
 }
 ```
 
-### Crear un producto
+La creación y administración de canales está reservada al propietario y a los administradores.
 
-POST `/api/products`
+## Mensajes
+
+Los mensajes pertenecen a un canal específico.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/workspaces/:workspaceId/channels/:channelId/messages` | Obtener los mensajes de un canal. |
+| POST | `/api/workspaces/:workspaceId/channels/:channelId/messages` | Crear un mensaje. |
+| PATCH | `/api/workspaces/:workspaceId/channels/:channelId/messages/:messageId` | Editar un mensaje. |
+| DELETE | `/api/workspaces/:workspaceId/channels/:channelId/messages/:messageId` | Eliminar un mensaje. |
+
+### Ejemplo: enviar un mensaje
+
+`POST /api/workspaces/ID_DEL_WORKSPACE/channels/ID_DEL_CHANNEL/messages`
 
 ```json
 {
-    "name": "Notebook Lenovo",
-    "description": "Notebook para uso personal",
-    "price": 850000,
-    "stock": 10,
-    "category": "ID_DE_LA_CATEGORIA"
+  "content": "¡Hola equipo! ¿Cómo están?"
 }
 ```
 
-## Relación entre productos y categorías
+Los miembros activos pueden participar en los canales. La edición y eliminación de mensajes está permitida al autor del mensaje y a los usuarios con permisos de administración correspondientes.
 
-Los productos contienen una referencia a una categoría mediante `ObjectId` de MongoDB.
+## Invitaciones
 
-Se utiliza el método `populate()` de Mongoose para obtener los datos completos de la categoría relacionada al consultar los productos.
+Las invitaciones utilizan el prefijo:
 
-Además, se verifica que la categoría exista antes de crear o actualizar un producto y se impide eliminar categorías que tengan productos asociados.
+```text
+/api/workspaces
+```
 
-## Autenticación y seguridad
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/:workspaceId/invitations` | Invitar a un usuario registrado. |
+| POST | `/:workspaceId/invitations/email` | Crear una invitación mediante correo electrónico. |
+| GET | `/invitations` | Obtener las invitaciones pendientes del usuario. |
+| PATCH | `/invitations/:invitationId` | Aceptar o rechazar una invitación interna. |
+| POST | `/invitations/accept-email` | Aceptar una invitación enviada por correo. |
 
-- Autenticación mediante JSON Web Token.
-- Middleware para proteger las rutas.
-- Verificación de existencia del usuario.
-- Verificación del correo electrónico.
-- Control de vigencia de sesiones mediante `tokenVersion`.
-- Contraseñas almacenadas mediante hash con Bcryptjs.
-- Protección de información sensible del usuario.
+### Ejemplo: invitar a un usuario registrado
 
-## Pruebas
+`POST /api/workspaces/ID_DEL_WORKSPACE/invitations`
 
-Las operaciones CRUD fueron probadas mediante Postman, verificando las respuestas del servidor y la persistencia de los datos en MongoDB.
+```json
+{
+  "invitedUserId": "ID_DEL_USUARIO"
+}
+```
 
-También se verificó la relación entre productos y categorías mediante `populate()`, así como la protección de categorías asociadas a productos.
+### Ejemplo: invitar mediante correo electrónico
 
-Se probaron las operaciones de consulta, actualización y eliminación del perfil del usuario autenticado.
+`POST /api/workspaces/ID_DEL_WORKSPACE/invitations/email`
+
+```json
+{
+  "email": "nuevo.usuario@example.com"
+}
+```
+
+### Ejemplo: responder una invitación interna
+
+`PATCH /api/workspaces/invitations/ID_DE_LA_INVITACION`
+
+```json
+{
+  "response": "accepted"
+}
+```
+
+El valor de `response` puede ser `accepted` o `rejected`.
+
+Las invitaciones por correo tienen una vigencia de 24 horas. Para aceptar una invitación por correo, el usuario debe iniciar sesión con la cuenta destinataria y tener su correo verificado.
+
+La administración de invitaciones está reservada al propietario y a los administradores del espacio de trabajo.
+
+## Notificaciones
+
+Las notificaciones utilizan el prefijo:
+
+```text
+/api/notifications
+```
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/` | Obtener las notificaciones del usuario autenticado. |
+| PATCH | `/:notificationId/read` | Marcar una notificación como leída. |
+| GET | `/action/:token` | Consultar una notificación mediante un acceso temporal. |
+
+Las notificaciones pertenecen a un destinatario y se ordenan desde la más reciente. Los accesos temporales tienen una fecha de vencimiento y dejan de estar disponibles cuando se completan o expiran.
+
+## Otros módulos
+
+El servidor también tiene montados los siguientes módulos:
+
+- `/api/products`
+- `/api/categories`
+- `/api/users`
+
+## Seguridad y consideraciones
+
+- Las contraseñas se almacenan utilizando hashing con bcryptjs.
+- La autenticación utiliza tokens JWT con vencimiento.
+- Las operaciones protegidas requieren autenticación.
+- Se aplican controles de permisos según el rol del usuario en cada espacio de trabajo.
+- Los tokens temporales para acciones de notificación se almacenan mediante hash y cuentan con vencimiento.
+- Las notificaciones solo pueden ser consultadas y modificadas por su destinatario, salvo los accesos temporales previstos para acciones específicas.
+- Las variables de entorno y las claves de servicios externos deben mantenerse privadas.
+
+## Pruebas de la API
+
+Las peticiones pueden probarse utilizando herramientas como Postman o Thunder Client.
+
+Para probar las rutas protegidas:
+
+1. Registrar un usuario.
+2. Completar la verificación del correo electrónico.
+3. Iniciar sesión.
+4. Copiar el token JWT de la respuesta.
+5. Configurar el encabezado `Authorization` con el formato `Bearer TOKEN`.
+6. Probar las operaciones de espacios de trabajo, canales, mensajes, invitaciones y notificaciones.
+
+**Importante:** para probar el envío real de correos se necesita una cuenta de Brevo habilitada para enviar y una clave API válida. La disponibilidad del servicio depende del estado de esa cuenta.
+
+---
+
+**Desarrollado como proyecto final del curso Programador Web Inicial – UTN.**
+

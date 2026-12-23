@@ -373,6 +373,30 @@ function App() {
     }
   }
 
+  // Eliminar un workspace (la confirmación se realiza en HomeScreen).
+  async function handleDeleteWorkspace(workspaceId) {
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const data = await apiRequest(`/workspaces/${workspaceId}`, {
+        method: 'DELETE',
+      })
+
+      await loadWorkspaces()
+
+      if (selectedWorkspace?._id === workspaceId) {
+        setSelectedWorkspace(null)
+      }
+
+      setMessage(data.message || 'Workspace eliminado correctamente.')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   function handleSelectWorkspace(workspace) {
     setSelectedWorkspace(workspace)
     setMessage('')
@@ -496,6 +520,7 @@ function App() {
           workspaces={workspaces}
           onSelectWorkspace={handleSelectWorkspace}
           onCreateWorkspace={handleOpenCreateWorkspace}
+          onDeleteWorkspace={handleDeleteWorkspace}
           onLogout={handleLogout}
           message={message}
           loading={loading}

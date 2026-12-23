@@ -1,6 +1,10 @@
 
 import Workspace from '../models/Workspace.js'
 import Member from '../models/Member.js'
+import Channel from '../models/Channel.js'
+import Message from '../models/Message.js'
+import Invitation from '../models/Invitation.js'
+import Notification from '../models/Notification.js'
 
 // Crear workspace
 export const createWorkspace = async (req, res) => {
@@ -220,3 +224,105 @@ export const removeWorkspaceMember = async (req, res) => {
         })
     }
 }
+
+// Eliminar un workspace (solo Owner)
+export const deleteWorkspace = async (req, res) => {
+    try {
+        const { workspaceId } = req.params
+
+        const requester = await Member.findOne({
+            user: req.user.id,
+            workspace: workspaceId,
+            status: 'active'
+        })
+
+        if (!requester || requester.role !== 'owner') {
+            return res.status(403).json({
+                message: 'Solo el Owner puede eliminar este workspace'
+            })
+        }
+
+        const workspace = await Workspace.findById(workspaceId)
+
+        if (!workspace) {
+            return res.status(404).json({
+                message: 'Workspace no encontrado'
+            })
+        }
+
+        console.log('Iniciando eliminación del workspace:', workspaceId)
+
+        // Obtener los canales del workspace
+        const channels = await Channel.find({
+            workspace: workspaceId
+        }).select('_id')
+
+        const channelIds = channels.map(channel => channel._id)
+
+        // Obtener las invitaciones del workspace
+        const invitations = await Invitation.find({
+            workspace: workspaceId
+        }).select('_id')
+
+        const invitationIds = invitations.map(invitation => invitation._id)
+
+        // Eliminar los mensajes de los canales
+        if (channelIds.length > 0) {
+            await Message.deleteMany({
+                channel: { $in: channelIds }
+            })
+        }
+
+        console.log('Mensajes eliminados')
+
+        // Eliminar los canales
+        await Channel.deleteMany({
+            workspace: workspaceId
+        })
+
+        console.log('Canales eliminados')
+
+        // Eliminar todos los miembros del workspace
+        await Member.deleteMany({
+            workspace: workspaceId
+        })
+
+        console.log('Miembros eliminados')
+
+        // Eliminar notificaciones relacionadas con las invitaciones
+        if (invitationIds.length > 0) {
+            await Notification.deleteMany({
+                relatedInvitation: { $in: invitationIds }
+            })
+        }
+
+        console.log('Notificaciones relacionadas eliminadas')
+
+        // Eliminar las invitaciones
+        await Invitation.deleteMany({
+            workspace: workspaceId
+        })
+
+        console.log('Invitaciones eliminadas')
+
+        // Eliminar el workspace
+        await Workspace.deleteOne({
+            _id: workspaceId
+        })
+
+        console.log('Workspace eliminado correctamente:', workspaceId)
+
+        res.status(200).json({
+            message: 'Workspace eliminado correctamente'
+        })
+
+    } catch (error) {
+        console.error('ERROR AL ELIMINAR WORKSPACE:', error)
+
+        res.status(500).json({
+            message: 'Error al eliminar el workspace',
+            error: error.message
+        })
+    }
+}
+
