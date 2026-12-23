@@ -1,12 +1,17 @@
 
-import crypto from 'crypto'
+import crypto from 'node:crypto'
 
 import Invitation from '../models/Invitation.js'
 import Member from '../models/Member.js'
 import User from '../models/User.js'
-import { sendEmail } from '../services/email.service.js'
+import Workspace from '../models/Workspace.js'
+import Notification from '../models/Notification.js'
+import {
+    createNotification
+} from '../services/notification.service.js'
 
-// Generar un token aleatorio y guardar solamente su hash
+
+// Generar un token aleatorio y guardar solamente su hash.
 function generateInvitationToken() {
     const token = crypto.randomBytes(32).toString('hex')
 
@@ -18,21 +23,7 @@ function generateInvitationToken() {
     return { token, tokenHash }
 }
 
-function escapeHtml(value = '') {
-    return value.replace(/[&<>"']/g, (character) => {
-        const entities = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        }
-
-        return entities[character]
-    })
-}
-
-// Crear una invitación interna
+// Crear una invitación interna.
 export const createInternalInvitation = async (req, res) => {
     try {
         const { workspaceId } = req.params
@@ -46,19 +37,35 @@ export const createInternalInvitation = async (req, res) => {
 
         if (!membership || !['owner', 'admin'].includes(membership.role)) {
             return res.status(403).json({
-                message: 'No tenés permisos para invitar miembros'
+                message: 'No tenés permisos para invitar miembros.'
             })
         }
 
         if (!invitedUserId) {
             return res.status(400).json({
-                message: 'Debés indicar el usuario que querés invitar'
+                message: 'Debés indicar el usuario que querés invitar.'
             })
         }
 
         if (invitedUserId.toString() === req.user.id.toString()) {
             return res.status(400).json({
-                message: 'No podés invitarte a vos mismo'
+                message: 'No podés invitarte a vos mismo.'
+            })
+        }
+
+        const invitedUser = await User.findById(invitedUserId)
+
+        if (!invitedUser) {
+            return res.status(404).json({
+                message: 'No se encontró el usuario que querés invitar.'
+            })
+        }
+
+        const workspace = await Workspace.findById(workspaceId)
+
+        if (!workspace) {
+            return res.status(404).json({
+                message: 'Workspace no encontrado.'
             })
         }
 
@@ -70,7 +77,7 @@ export const createInternalInvitation = async (req, res) => {
 
         if (existingMember) {
             return res.status(409).json({
-                message: 'El usuario ya pertenece a este workspace'
+                message: 'El usuario ya pertenece a este workspace.'
             })
         }
 
@@ -83,7 +90,7 @@ export const createInternalInvitation = async (req, res) => {
 
         if (existingInvitation) {
             return res.status(409).json({
-                message: 'Ya existe una invitación pendiente para este usuario'
+                message: 'Ya existe una invitación pendiente para este usuario.'
             })
         }
 
@@ -94,19 +101,28 @@ export const createInternalInvitation = async (req, res) => {
             invitedUser: invitedUserId
         })
 
+        await createNotification({
+            recipient: invitedUserId,
+            type: 'invitation',
+            title: 'Nueva invitación',
+            message: `Te invitaron a unirte al workspace ${workspace.name}.`,
+            relatedInvitation: invitation._id
+        })
+
         return res.status(201).json({
-            message: 'Invitación enviada correctamente',
+            message: 'Invitación enviada correctamente.',
             invitation
         })
     } catch (error) {
+        console.error('Error al crear invitación interna:', error.message)
+
         return res.status(500).json({
-            message: 'Error al crear la invitación',
-            error: error.message
+            message: 'Error al crear la invitación.'
         })
     }
 }
 
-// Crear y enviar una invitación por email
+// Crear una invitación por email sin utilizar un servicio externo.
 export const createEmailInvitation = async (req, res) => {
     try {
         const { workspaceId } = req.params
@@ -120,32 +136,28 @@ export const createEmailInvitation = async (req, res) => {
 
         if (!membership || !['owner', 'admin'].includes(membership.role)) {
             return res.status(403).json({
-                message: 'No tenés permisos para invitar miembros'
+                message: 'No tenés permisos para invitar miembros.'
             })
         }
 
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return res.status(400).json({
-                message: 'Ingresá un email válido'
+                message: 'Ingresá un email válido.'
             })
         }
 
         const inviter = await User.findById(req.user.id)
-
-        const workspace = await Invitation.db
-            .model('Workspace')
-            .findById(workspaceId)
-            .select('name')
+        const workspace = await Workspace.findById(workspaceId)
 
         if (!workspace) {
             return res.status(404).json({
-                message: 'Workspace no encontrado'
+                message: 'Workspace no encontrado.'
             })
         }
 
         if (inviter?.email?.toLowerCase() === email) {
             return res.status(400).json({
-                message: 'No podés invitarte a vos mismo'
+                message: 'No podés invitarte a vos mismo.'
             })
         }
 
@@ -160,7 +172,7 @@ export const createEmailInvitation = async (req, res) => {
 
             if (existingMember) {
                 return res.status(409).json({
-                    message: 'Este usuario ya pertenece al workspace'
+                    message: 'Este usuario ya pertenece al workspace.'
                 })
             }
         }
@@ -176,23 +188,19 @@ export const createEmailInvitation = async (req, res) => {
 
         if (existingInvitation && existingInvitation.expiresAt > now) {
             return res.status(409).json({
-                message: 'Ya existe una invitación vigente para este email'
+                message: 'Ya existe una invitación vigente para este email.'
             })
         }
 
-        const { token, tokenHash } = generateInvitationToken()
+        const { tokenHash } = generateInvitationToken()
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
 
         let invitation = existingInvitation
-        let previousTokenHash
-        let previousExpiresAt
 
         if (invitation) {
-            previousTokenHash = invitation.tokenHash
-            previousExpiresAt = invitation.expiresAt
-
             invitation.tokenHash = tokenHash
             invitation.expiresAt = expiresAt
+            invitation.invitedUser = invitedUser?._id || null
 
             await invitation.save()
         } else {
@@ -201,59 +209,38 @@ export const createEmailInvitation = async (req, res) => {
                 invitedBy: req.user.id,
                 type: 'email',
                 email,
+                invitedUser: invitedUser?._id || null,
                 tokenHash,
                 expiresAt
             })
         }
 
-        const invitationUrl =
-            `${process.env.FRONTEND_URL}/?acceptInvitation=${token}`
-
-        try {
-            await sendEmail({
-                to: email,
-                subject: `Invitación al workspace ${workspace.name}`,
-                text:
-                    `Recibiste una invitación para unirte a ${workspace.name}. ` +
-                    `Ingresá a este enlace para continuar: ${invitationUrl}. ` +
-                    `La invitación vence en 24 horas.`,
-                html: `
-                    <h2>Invitación a ${escapeHtml(workspace.name)}</h2>
-                    <p>Recibiste una invitación para unirte a este workspace.</p>
-                    <p>
-                        <a href="${invitationUrl}">
-                            Ver invitación
-                        </a>
-                    </p>
-                    <p>La invitación vence en 24 horas.</p>
-                `
+        if (invitedUser) {
+            await createNotification({
+                recipient: invitedUser._id,
+                type: 'invitation',
+                title: 'Nueva invitación',
+                message: `Te invitaron a unirte al workspace ${workspace.name}.`,
+                relatedInvitation: invitation._id
             })
-        } catch (emailError) {
-            if (existingInvitation) {
-                invitation.tokenHash = previousTokenHash
-                invitation.expiresAt = previousExpiresAt
-                await invitation.save()
-            } else {
-                await Invitation.findByIdAndDelete(invitation._id)
-            }
-
-            throw emailError
         }
 
         return res.status(existingInvitation ? 200 : 201).json({
-            message: existingInvitation
-                ? 'Invitación vencida renovada y enviada correctamente'
-                : 'Invitación enviada correctamente'
+            message: invitedUser
+                ? 'Invitación guardada. El usuario tiene una nueva notificación.'
+                : 'Invitación guardada. Se podrá asociar cuando el destinatario cree su cuenta.',
+            invitation
         })
     } catch (error) {
+        console.error('Error al crear invitación por email:', error.message)
+
         return res.status(500).json({
-            message: 'Error al enviar la invitación',
-            error: error.message
+            message: 'Error al crear la invitación.'
         })
     }
 }
 
-// Obtener las invitaciones internas pendientes del usuario
+// Obtener las invitaciones internas pendientes del usuario.
 export const getMyInvitations = async (req, res) => {
     try {
         const invitations = await Invitation.find({
@@ -268,13 +255,15 @@ export const getMyInvitations = async (req, res) => {
             invitations
         })
     } catch (error) {
+        console.error('Error al obtener invitaciones:', error.message)
+
         return res.status(500).json({
-            message: 'Error al obtener las invitaciones'
+            message: 'Error al obtener las invitaciones.'
         })
     }
 }
 
-// Aceptar o rechazar una invitación interna
+// Aceptar o rechazar una invitación interna.
 export const respondToInvitation = async (req, res) => {
     try {
         const { invitationId } = req.params
@@ -282,7 +271,7 @@ export const respondToInvitation = async (req, res) => {
 
         if (!['accepted', 'rejected'].includes(response)) {
             return res.status(400).json({
-                message: 'La respuesta debe ser accepted o rejected'
+                message: 'La respuesta debe ser accepted o rejected.'
             })
         }
 
@@ -295,7 +284,7 @@ export const respondToInvitation = async (req, res) => {
 
         if (!invitation) {
             return res.status(404).json({
-                message: 'Invitación no encontrada o ya respondida'
+                message: 'Invitación no encontrada o ya respondida.'
             })
         }
 
@@ -307,7 +296,7 @@ export const respondToInvitation = async (req, res) => {
 
             if (existingMember) {
                 return res.status(409).json({
-                    message: 'Ya existe una membresía para este workspace'
+                    message: 'Ya existe una membresía para este workspace.'
                 })
             }
 
@@ -322,37 +311,56 @@ export const respondToInvitation = async (req, res) => {
         invitation.status = response
         await invitation.save()
 
+        await Notification.updateMany(
+            {
+                recipient: req.user.id,
+                relatedInvitation: invitation._id,
+                isCompleted: false
+            },
+            {
+                isCompleted: true
+            }
+        )
+
+        await createNotification({
+            recipient: invitation.invitedBy,
+            type: 'invitation',
+            title: response === 'accepted'
+                ? 'Invitación aceptada'
+                : 'Invitación rechazada',
+            message: response === 'accepted'
+                ? 'Un usuario aceptó tu invitación al workspace.'
+                : 'Un usuario rechazó tu invitación al workspace.',
+            relatedInvitation: invitation._id
+        })
+
         return res.status(200).json({
             message: response === 'accepted'
-                ? 'Invitación aceptada correctamente'
-                : 'Invitación rechazada correctamente'
+                ? 'Invitación aceptada correctamente.'
+                : 'Invitación rechazada correctamente.'
         })
     } catch (error) {
+        console.error('Error al responder invitación:', error.message)
+
         return res.status(500).json({
-            message: 'Error al responder la invitación',
-            error: error.message
+            message: 'Error al responder la invitación.'
         })
     }
 }
 
-// Aceptar una invitación recibida por email
+// Aceptar una invitación recibida por email.
 export const acceptEmailInvitation = async (req, res) => {
     try {
-        const { token } = req.body
+        const { invitationId } = req.body
 
-        if (!token) {
+        if (!invitationId) {
             return res.status(400).json({
-                message: 'Falta el token de invitación'
+                message: 'Falta el identificador de la invitación.'
             })
         }
 
-        const tokenHash = crypto
-            .createHash('sha256')
-            .update(token)
-            .digest('hex')
-
         const invitation = await Invitation.findOne({
-            tokenHash,
+            _id: invitationId,
             type: 'email',
             status: 'pending',
             expiresAt: { $gt: new Date() }
@@ -360,21 +368,24 @@ export const acceptEmailInvitation = async (req, res) => {
 
         if (!invitation) {
             return res.status(404).json({
-                message: 'La invitación no existe, venció o ya fue respondida'
+                message: 'La invitación no existe, venció o ya fue respondida.'
             })
         }
 
         const user = await User.findById(req.user.id)
 
-        if (!user || user.email.toLowerCase() !== invitation.email) {
+        if (
+            !user ||
+            user.email.toLowerCase() !== invitation.email.toLowerCase()
+        ) {
             return res.status(403).json({
-                message: 'Iniciá sesión con el email al que se envió la invitación'
+                message: 'Iniciá sesión con el email al que se envió la invitación.'
             })
         }
 
         if (!user.isEmailVerified) {
             return res.status(403).json({
-                message: 'Primero tenés que verificar tu correo electrónico'
+                message: 'Primero tenés que verificar tu correo electrónico.'
             })
         }
 
@@ -385,7 +396,7 @@ export const acceptEmailInvitation = async (req, res) => {
 
         if (existingMember) {
             return res.status(409).json({
-                message: 'Ya existe una membresía para este workspace'
+                message: 'Ya existe una membresía para este workspace.'
             })
         }
 
@@ -397,15 +408,37 @@ export const acceptEmailInvitation = async (req, res) => {
         })
 
         invitation.status = 'accepted'
+        invitation.invitedUser = user._id
+
         await invitation.save()
 
+        await Notification.updateMany(
+            {
+                recipient: user._id,
+                relatedInvitation: invitation._id,
+                isCompleted: false
+            },
+            {
+                isCompleted: true
+            }
+        )
+
+        await createNotification({
+            recipient: invitation.invitedBy,
+            type: 'invitation',
+            title: 'Invitación aceptada',
+            message: `${user.name} aceptó tu invitación al workspace.`,
+            relatedInvitation: invitation._id
+        })
+
         return res.status(200).json({
-            message: 'Te uniste al workspace correctamente'
+            message: 'Te uniste al workspace correctamente.'
         })
     } catch (error) {
+        console.error('Error al aceptar invitación por email:', error.message)
+
         return res.status(500).json({
-            message: 'Error al aceptar la invitación',
-            error: error.message
+            message: 'Error al aceptar la invitación.'
         })
     }
 }

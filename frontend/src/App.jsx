@@ -7,6 +7,7 @@ import LoginScreen from './screens/LoginScreen'
 import RegisterScreen from './screens/RegisterScreen'
 import ForgotPasswordScreen from './screens/ForgotPasswordScreen'
 import ResetPasswordScreen from './screens/ResetPasswordScreen'
+import NotificationActionScreen from './screens/NotificationActionScreen'
 import HomeScreen from './screens/HomeScreen'
 import WorkspaceScreen from './screens/WorkspaceScreen'
 
@@ -22,27 +23,20 @@ function App() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [resetToken, setResetToken] = useState(null)
-
-  const [invitationToken, setInvitationToken] = useState(() =>
-    new URLSearchParams(window.location.search).get('acceptInvitation')
-  )
+  const [actionToken, setActionToken] = useState(null)
 
   const [showCreateWorkspace, setShowCreateWorkspace] = useState(false)
   const [workspaceName, setWorkspaceName] = useState('')
   const [workspaceDescription, setWorkspaceDescription] = useState('')
 
-  // Detectar enlaces de correo y recuperar la sesión al iniciar
+  // Detectar enlaces anteriores y recuperar la sesión.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
 
     const verificationToken = params.get('verifyEmail')
     const passwordResetToken = params.get('resetPassword')
 
-    if (
-      verificationToken ||
-      passwordResetToken ||
-      params.get('acceptInvitation')
-    ) {
+    if (verificationToken || passwordResetToken) {
       window.history.replaceState(
         {},
         document.title,
@@ -93,11 +87,6 @@ function App() {
 
         setCurrentUser(data.user)
         setWorkspaces(workspaceData.workspaces || [])
-
-        if (invitationToken) {
-          await handleAcceptEmailInvitation()
-        }
-
         setScreen('home')
       } catch (error) {
         localStorage.removeItem('auth_token')
@@ -123,26 +112,6 @@ function App() {
     return updatedWorkspaces
   }
 
-  async function handleAcceptEmailInvitation() {
-    if (!invitationToken) return
-
-    try {
-      const data = await apiRequest('/workspaces/invitations/accept-email', {
-        method: 'POST',
-        body: JSON.stringify({
-          token: invitationToken,
-        }),
-      })
-
-      setMessage(data.message || 'Te uniste al workspace correctamente.')
-      setInvitationToken(null)
-
-      await loadWorkspaces()
-    } catch (error) {
-      setMessage(error.message)
-    }
-  }
-
   async function handleLogin(event) {
     event.preventDefault()
     setMessage('')
@@ -163,10 +132,6 @@ function App() {
       setCurrentUser(data.user)
 
       await loadWorkspaces()
-
-      if (invitationToken) {
-        await handleAcceptEmailInvitation()
-      }
 
       setScreen('home')
     } catch (error) {
@@ -209,11 +174,15 @@ function App() {
       setWorkspaces([])
       setSelectedWorkspace(null)
 
-      setMessage(
-        data.message || 'Revisá tu correo para verificar tu cuenta.'
-      )
+      if (!data.actionToken) {
+        setMessage(data.message || 'No se pudo generar la notificación.')
+        setScreen('login')
+        return
+      }
 
-      setScreen('login')
+      setActionToken(data.actionToken)
+      setMessage('')
+      setScreen('notificationAction')
     } catch (error) {
       setMessage(error.message)
     } finally {
@@ -236,10 +205,12 @@ function App() {
         }),
       })
 
-      setMessage(
-        data.message ||
-        'Si existe una cuenta pendiente de verificación, recibirás un nuevo correo.'
-      )
+      if (data.actionToken) {
+        setActionToken(data.actionToken)
+        setScreen('notificationAction')
+      } else {
+        setMessage(data.message)
+      }
     } catch (error) {
       setMessage(error.message)
     } finally {
@@ -262,15 +233,45 @@ function App() {
         }),
       })
 
-      setMessage(
-        data.message ||
-        'Si la cuenta existe, recibirás un correo con las instrucciones.'
-      )
+      if (data.actionToken) {
+        setActionToken(data.actionToken)
+        setScreen('notificationAction')
+      } else {
+        setMessage(data.message)
+      }
     } catch (error) {
       setMessage(error.message)
     } finally {
       setLoading(false)
     }
+  }
+
+  async function handleVerifyNotification() {
+    if (!actionToken) return
+
+    setLoading(true)
+    setMessage('')
+
+    try {
+      const data = await apiRequest(
+        `/auth/verify-email/${encodeURIComponent(actionToken)}`
+      )
+
+      setActionToken(null)
+      setMessage(data.message || 'Cuenta verificada correctamente.')
+      setScreen('login')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleOpenPasswordReset() {
+    if (!actionToken) return
+
+    setResetToken(actionToken)
+    setScreen('resetPassword')
   }
 
   async function handleResetPassword(event) {
@@ -298,6 +299,7 @@ function App() {
       )
 
       setResetToken(null)
+      setActionToken(null)
       setMessage(
         data.message ||
         'Tu contraseña fue cambiada correctamente. Ya podés iniciar sesión.'
@@ -411,6 +413,22 @@ function App() {
           </div>
         </section>
       </main>
+    )
+  }
+
+  if (screen === 'notificationAction') {
+    return (
+      <NotificationActionScreen
+        token={actionToken}
+        onVerify={handleVerifyNotification}
+        onResetPassword={handleOpenPasswordReset}
+        onBack={() => {
+          setActionToken(null)
+          setMessage('')
+          setScreen('login')
+        }}
+        loading={loading}
+      />
     )
   }
 
@@ -615,5 +633,3 @@ function App() {
 }
 
 export default App
-
-

@@ -11,7 +11,7 @@ function ForgotPasswordScreen({ onSubmit, onLogin, message, loading }) {
             acceso.
           </h2>
           <p>
-            Te enviaremos un enlace a tu correo electrónico
+            Recibirás una notificación dentro de la aplicación
             para que puedas crear una nueva contraseña.
           </p>
         </div>
@@ -45,7 +45,7 @@ function ForgotPasswordScreen({ onSubmit, onLogin, message, loading }) {
               type="submit"
               disabled={loading}
             >
-              {loading ? 'Enviando...' : 'Enviar enlace'}
+              {loading ? 'Procesando...' : 'Solicitar recuperación'}
             </button>
 
             {message && (
@@ -73,3 +73,4 @@ function ForgotPasswordScreen({ onSubmit, onLogin, message, loading }) {
 }
 
 export default ForgotPasswordScreen
+

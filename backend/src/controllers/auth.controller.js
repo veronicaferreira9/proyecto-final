@@ -1,61 +1,15 @@
 
 import User from '../models/User.js'
+import Notification from '../models/Notification.js'
+import Invitation from '../models/Invitation.js'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import crypto from 'node:crypto'
-import { sendEmail } from '../services/email.service.js'
+import {
+    createNotification,
+    hashActionToken
+} from '../services/notification.service.js'
 
-// Generar un token aleatorio y guardar solamente su hash
-const generateToken = () => {
-    const token = crypto.randomBytes(32).toString('hex')
-    const tokenHash = crypto
-        .createHash('sha256')
-        .update(token)
-        .digest('hex')
-
-    return { token, tokenHash }
-}
-
-// Escapar texto para utilizarlo dentro del HTML del correo
-const escapeHtml = (text) => {
-    return String(text).replace(/[&<>"']/g, (character) => {
-        const entities = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        }
-
-        return entities[character]
-    })
-}
-
-// Enviar correo de verificación
-const sendVerificationEmail = async (user, token) => {
-    const verificationUrl =
-        `${process.env.FRONTEND_URL}/?verifyEmail=${token}`
-
-    await sendEmail({
-        to: user.email,
-        subject: 'Verificá tu correo electrónico - Slack',
-        text: `Hola ${user.name}. Para verificar tu correo, ingresá en: ${verificationUrl}`,
-        html: `
-            <h2>¡Hola ${escapeHtml(user.name)}!</h2>
-            <p>Gracias por registrarte en Slack.</p>
-            <p>Para verificar tu dirección de correo electrónico, hacé clic en el siguiente enlace:</p>
-            <p>
-                <a href="${verificationUrl}">
-                    Verificar mi correo electrónico
-                </a>
-            </p>
-            <p>Este enlace vence en una hora.</p>
-            <p>Si no solicitaste esta cuenta, podés ignorar este mensaje.</p>
-        `
-    })
-}
-
-// Registrar usuario
+// Registrar usuario.
 export const register = async (req, res) => {
     try {
         const { name, email, password } = req.body
@@ -79,21 +33,59 @@ export const register = async (req, res) => {
         }
 
         const passwordHash = await bcrypt.hash(password, 10)
-        const { token, tokenHash } = generateToken()
 
         const user = await User.create({
             name,
             email: normalizedEmail,
             passwordHash,
-            isEmailVerified: false,
-            emailVerificationTokenHash: tokenHash,
-            emailVerificationExpires: new Date(Date.now() + 60 * 60 * 1000)
+            isEmailVerified: false
         })
 
-        await sendVerificationEmail(user, token)
+        // Buscar invitaciones pendientes dirigidas a este email.
+        const pendingInvitations = await Invitation.find({
+            email: normalizedEmail,
+            type: 'email',
+            status: 'pending',
+            expiresAt: { $gt: new Date() }
+        })
+
+        // Asociar las invitaciones a la nueva cuenta y generar notificaciones.
+        for (const invitation of pendingInvitations) {
+            invitation.invitedUser = user._id
+            await invitation.save()
+
+            const existingNotification = await Notification.findOne({
+                recipient: user._id,
+                relatedInvitation: invitation._id,
+                type: 'invitation',
+                isCompleted: false
+            })
+
+            if (!existingNotification) {
+                await createNotification({
+                    recipient: user._id,
+                    type: 'invitation',
+                    title: 'Nueva invitación',
+                    message: 'Tenés una invitación pendiente para unirte a un workspace.',
+                    relatedInvitation: invitation._id
+                })
+            }
+        }
+
+        // Crear notificación para verificar la cuenta.
+        const { notification, token } = await createNotification({
+            recipient: user._id,
+            type: 'email_verification',
+            title: 'Verificá tu cuenta',
+            message: 'Tu cuenta fue creada. Verificá tu correo para poder iniciar sesión.',
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            requiresActionToken: true
+        })
 
         return res.status(201).json({
-            message: 'Cuenta creada. Revisá tu correo para verificarla.'
+            message: 'Cuenta creada. Tenés una notificación pendiente para verificarla.',
+            actionToken: token,
+            notificationId: notification._id
         })
     } catch (error) {
         console.error('Error al registrar usuario:', error.message)
@@ -104,7 +96,7 @@ export const register = async (req, res) => {
     }
 }
 
-// Reenviar correo de verificación
+// Generar una nueva notificación de verificación.
 export const resendVerificationEmail = async (req, res) => {
     try {
         const { email } = req.body
@@ -119,27 +111,38 @@ export const resendVerificationEmail = async (req, res) => {
 
         const user = await User.findOne({
             email: normalizedEmail
-        }).select(
-            '+emailVerificationTokenHash +emailVerificationExpires'
-        )
+        })
 
         if (!user || user.isEmailVerified) {
             return res.status(200).json({
-                message: 'Si existe una cuenta pendiente de verificación, recibirás un nuevo correo.'
+                message: 'Si existe una cuenta pendiente de verificación, habrá una nueva notificación.'
             })
         }
 
-        const { token, tokenHash } = generateToken()
+        await Notification.updateMany(
+            {
+                recipient: user._id,
+                type: 'email_verification',
+                isCompleted: false
+            },
+            {
+                isCompleted: true
+            }
+        )
 
-        user.emailVerificationTokenHash = tokenHash
-        user.emailVerificationExpires = new Date(Date.now() + 60 * 60 * 1000)
-
-        await user.save()
-
-        await sendVerificationEmail(user, token)
+        const { notification, token } = await createNotification({
+            recipient: user._id,
+            type: 'email_verification',
+            title: 'Verificá tu cuenta',
+            message: 'Tenés una nueva solicitud para verificar tu correo electrónico.',
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            requiresActionToken: true
+        })
 
         return res.status(200).json({
-            message: 'Si existe una cuenta pendiente de verificación, recibirás un nuevo correo.'
+            message: 'Se generó una nueva notificación de verificación.',
+            actionToken: token,
+            notificationId: notification._id
         })
     } catch (error) {
         console.error('Error al reenviar verificación:', error.message)
@@ -150,24 +153,37 @@ export const resendVerificationEmail = async (req, res) => {
     }
 }
 
-// Verificar correo electrónico
+// Verificar correo electrónico mediante el token de la notificación.
 export const verifyEmail = async (req, res) => {
     try {
         const { token } = req.params
 
-        const tokenHash = crypto
-            .createHash('sha256')
-            .update(token)
-            .digest('hex')
+        if (!token) {
+            return res.status(400).json({
+                message: 'Falta el acceso a la notificación.'
+            })
+        }
 
-        const user = await User.findOne({
-            emailVerificationTokenHash: tokenHash,
-            emailVerificationExpires: { $gt: new Date() }
-        }).select('+emailVerificationTokenHash +emailVerificationExpires')
+        const tokenHash = hashActionToken(token)
+
+        const notification = await Notification.findOne({
+            actionTokenHash: tokenHash,
+            type: 'email_verification',
+            isCompleted: false,
+            expiresAt: { $gt: new Date() }
+        })
+
+        if (!notification) {
+            return res.status(400).json({
+                message: 'La verificación es inválida, venció o ya fue utilizada.'
+            })
+        }
+
+        const user = await User.findById(notification.recipient)
 
         if (!user) {
-            return res.status(400).json({
-                message: 'El enlace de verificación es inválido o expiró.'
+            return res.status(404).json({
+                message: 'No se encontró el usuario asociado.'
             })
         }
 
@@ -176,6 +192,9 @@ export const verifyEmail = async (req, res) => {
         user.emailVerificationExpires = null
 
         await user.save()
+
+        notification.isCompleted = true
+        await notification.save()
 
         return res.status(200).json({
             message: 'Correo electrónico verificado correctamente.'
@@ -189,7 +208,7 @@ export const verifyEmail = async (req, res) => {
     }
 }
 
-// Iniciar sesión
+// Iniciar sesión.
 export const login = async (req, res) => {
     try {
         const { email, password } = req.body
@@ -254,7 +273,7 @@ export const login = async (req, res) => {
     }
 }
 
-// Solicitar recuperación de contraseña
+// Solicitar recuperación de contraseña.
 export const forgotPassword = async (req, res) => {
     try {
         const { email } = req.body
@@ -274,39 +293,34 @@ export const forgotPassword = async (req, res) => {
 
         if (!user) {
             return res.status(200).json({
-                message: 'Si el correo corresponde a una cuenta verificada, recibirás instrucciones para recuperar tu contraseña.'
+                message: 'Si el correo corresponde a una cuenta verificada, habrá instrucciones para recuperar tu contraseña.'
             })
         }
 
-        const { token, tokenHash } = generateToken()
+        await Notification.updateMany(
+            {
+                recipient: user._id,
+                type: 'password_reset',
+                isCompleted: false
+            },
+            {
+                isCompleted: true
+            }
+        )
 
-        user.passwordResetTokenHash = tokenHash
-        user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000)
-
-        await user.save()
-
-        const resetUrl =
-            `${process.env.FRONTEND_URL}/?resetPassword=${token}`
-
-        await sendEmail({
-            to: user.email,
-            subject: 'Recuperación de contraseña - Slack',
-            text: `Para restablecer tu contraseña, ingresá en: ${resetUrl}`,
-            html: `
-                <h2>Recuperación de contraseña</h2>
-                <p>Recibimos una solicitud para restablecer tu contraseña.</p>
-                <p>
-                    <a href="${resetUrl}">
-                        Restablecer mi contraseña
-                    </a>
-                </p>
-                <p>Este enlace vence en una hora.</p>
-                <p>Si no solicitaste este cambio, ignorá este correo.</p>
-            `
+        const { notification, token } = await createNotification({
+            recipient: user._id,
+            type: 'password_reset',
+            title: 'Recuperación de contraseña',
+            message: 'Recibimos una solicitud para restablecer tu contraseña. Podés continuar desde esta notificación.',
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            requiresActionToken: true
         })
 
         return res.status(200).json({
-            message: 'Si el correo corresponde a una cuenta verificada, recibirás instrucciones para recuperar tu contraseña.'
+            message: 'Se generó una notificación para recuperar tu contraseña.',
+            actionToken: token,
+            notificationId: notification._id
         })
     } catch (error) {
         console.error('Error al solicitar recuperación:', error.message)
@@ -317,7 +331,7 @@ export const forgotPassword = async (req, res) => {
     }
 }
 
-// Restablecer contraseña
+// Restablecer contraseña mediante el token de la notificación.
 export const resetPassword = async (req, res) => {
     try {
         const { token } = req.params
@@ -329,19 +343,32 @@ export const resetPassword = async (req, res) => {
             })
         }
 
-        const tokenHash = crypto
-            .createHash('sha256')
-            .update(token)
-            .digest('hex')
+        if (!token) {
+            return res.status(400).json({
+                message: 'Falta el acceso a la notificación.'
+            })
+        }
 
-        const user = await User.findOne({
-            passwordResetTokenHash: tokenHash,
-            passwordResetExpires: { $gt: new Date() }
-        }).select('+passwordResetTokenHash +passwordResetExpires')
+        const tokenHash = hashActionToken(token)
+
+        const notification = await Notification.findOne({
+            actionTokenHash: tokenHash,
+            type: 'password_reset',
+            isCompleted: false,
+            expiresAt: { $gt: new Date() }
+        })
+
+        if (!notification) {
+            return res.status(400).json({
+                message: 'La recuperación es inválida, venció o ya fue utilizada.'
+            })
+        }
+
+        const user = await User.findById(notification.recipient)
 
         if (!user) {
-            return res.status(400).json({
-                message: 'El enlace de recuperación es inválido o expiró.'
+            return res.status(404).json({
+                message: 'No se encontró el usuario asociado.'
             })
         }
 
@@ -351,6 +378,17 @@ export const resetPassword = async (req, res) => {
         user.tokenVersion += 1
 
         await user.save()
+
+        await Notification.updateMany(
+            {
+                recipient: user._id,
+                type: 'password_reset',
+                isCompleted: false
+            },
+            {
+                isCompleted: true
+            }
+        )
 
         return res.status(200).json({
             message: 'Tu contraseña fue restablecida correctamente.'
@@ -363,3 +401,4 @@ export const resetPassword = async (req, res) => {
         })
     }
 }
+

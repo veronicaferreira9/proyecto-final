@@ -147,7 +147,7 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
     setError('')
 
     try {
-      await apiRequest(
+      const data = await apiRequest(
         `/workspaces/${workspaceId}/invitations/email`,
         {
           method: 'POST',
@@ -156,7 +156,9 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
       )
 
       setInviteEmail('')
-      setInvitationMessage(`Invitación enviada a ${email}.`)
+      setInvitationMessage(
+        data.message || 'La invitación se guardó correctamente.'
+      )
     } catch (err) {
       setError(err.message)
     } finally {
@@ -529,7 +531,7 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
                   required
                 />
                 <button type="submit" disabled={sendingInvitation || !inviteEmail.trim()}>
-                  {sendingInvitation ? 'Enviando...' : 'Enviar invitación'}
+                  {sendingInvitation ? 'Procesando...' : 'Crear invitación'}
                 </button>
               </form>
             )}
@@ -589,4 +591,3 @@ function WorkspaceScreen({ workspace, currentUser, onBack }) {
 }
 
 export default WorkspaceScreen
-

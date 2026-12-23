@@ -57,7 +57,7 @@ function LoginScreen({
                   type="submit"
                   disabled={loading}
                 >
-                  {loading ? 'Enviando...' : 'Reenviar verificación'}
+                  {loading ? 'Procesando...' : 'Generar nueva notificación'}
                 </button>
 
                 {message && (
@@ -143,14 +143,14 @@ function LoginScreen({
               </form>
 
               <div className="auth-footer">
-                ¿No recibiste el correo de verificación?{' '}
+                ¿No verificaste tu cuenta?{' '}
                 <button
                   type="button"
                   className="text-button"
                   onClick={() => setShowResend(true)}
                   disabled={loading}
                 >
-                  Reenviar correo
+                  Generar notificación de verificación
                 </button>
               </div>
 
@@ -174,6 +174,7 @@ function LoginScreen({
 }
 
 export default LoginScreen
+
 
 
 
