@@ -421,3 +421,128 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* NOTIFICATION ACTION */
+
+.notification-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  width: 100%;
+  padding: 30px 20px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(84, 38, 94, 0.07), transparent 35%),
+    #f8f7fa;
+}
+
+.notification-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 42px 40px;
+  border: 1px solid #dedde0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+  text-align: center;
+}
+
+.notification-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 20px;
+  border-radius: 16px;
+  background: #f1eaf3;
+  color: #481a54;
+  font-size: 27px;
+}
+
+.notification-icon-error {
+  background: #fcebea;
+  color: #bd3030;
+}
+
+.notification-eyebrow {
+  display: block;
+  margin-bottom: 10px;
+  color: #8b6b91;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.notification-card h2 {
+  margin: 0 0 12px;
+  color: #29232d;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.6px;
+}
+
+.notification-description {
+  margin: 0 0 25px;
+  color: #77717c;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.notification-primary-button {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+  border: none;
+  border-radius: 6px;
+  background: #481a54;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.notification-primary-button:hover {
+  background: #5c2369;
+}
+
+.notification-primary-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.notification-secondary-button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #ded4e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #54265e;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.notification-secondary-button:hover {
+  background: #f8f3f9;
+}
+
+.notification-secondary-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .notification-card {
+    padding: 32px 24px;
+  }
+
+  .notification-card h2 {
+    font-size: 22px;
+  }
+}
+

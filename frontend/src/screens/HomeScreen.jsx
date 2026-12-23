@@ -162,93 +162,93 @@ function HomeScreen({
 
           {notificationsLoading ? (
             <p>Cargando notificaciones...</p>
-          ) : notifications.length === 0 ? (
+          ) : notifications.filter(
+              (notification) => !notification.isCompleted
+            ).length === 0 ? (
             <p>No tenés notificaciones por el momento.</p>
           ) : (
             <div className="notifications-list">
-              {notifications.map((notification) => {
-                const invitation = notification.relatedInvitation
+              {notifications
+                .filter((notification) => !notification.isCompleted)
+                .map((notification) => {
+                  const invitation = notification.relatedInvitation
 
-                const isPendingInternalInvitation =
-                  notification.type === 'invitation' &&
-                  invitation?.type === 'internal' &&
-                  invitation?.status === 'pending'
+                  const isPendingInternalInvitation =
+                    notification.type === 'invitation' &&
+                    invitation?.type === 'internal' &&
+                    invitation?.status === 'pending'
 
-                const isPendingEmailInvitation =
-                  notification.type === 'invitation' &&
-                  invitation?.type === 'email' &&
-                  invitation?.status === 'pending'
+                  const isPendingEmailInvitation =
+                    notification.type === 'invitation' &&
+                    invitation?.type === 'email' &&
+                    invitation?.status === 'pending'
 
-                const isPendingInvitation =
-                  isPendingInternalInvitation || isPendingEmailInvitation
+                  const isPendingInvitation =
+                    isPendingInternalInvitation || isPendingEmailInvitation
 
-                return (
-                  <article
-                    className="notification-card"
-                    key={notification._id}
-                  >
-                    <div>
-                      <h3>{notification.title}</h3>
-                      <p>{notification.message}</p>
+                  return (
+                    <article
+                      className="notification-card"
+                      key={notification._id}
+                    >
+                      <div>
+                        <h3>{notification.title}</h3>
+                        <p>{notification.message}</p>
 
-                      {!notification.isRead && (
-                        <span>Sin leer</span>
-                      )}
+                        {!notification.isRead && (
+                          <span>Sin leer</span>
+                        )}
+                      </div>
 
-                      {notification.isCompleted && (
-                        <p>Esta notificación ya fue completada.</p>
-                      )}
-                    </div>
-
-                    <div className="notification-actions">
-                      {isPendingInvitation && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={respondingId === notification._id}
-                            onClick={() =>
-                              handleInvitationResponse(
-                                notification,
-                                'accepted'
-                              )
-                            }
-                          >
-                            {respondingId === notification._id
-                              ? 'Procesando...'
-                              : 'Aceptar'}
-                          </button>
-
-                          {isPendingInternalInvitation && (
+                      <div className="notification-actions">
+                        {isPendingInvitation && (
+                          <>
                             <button
                               type="button"
                               disabled={respondingId === notification._id}
                               onClick={() =>
                                 handleInvitationResponse(
                                   notification,
-                                  'rejected'
+                                  'accepted'
                                 )
                               }
                             >
-                              Rechazar
+                              {respondingId === notification._id
+                                ? 'Procesando...'
+                                : 'Aceptar'}
                             </button>
-                          )}
-                        </>
-                      )}
 
-                      {!notification.isRead && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleMarkAsRead(notification._id)
-                          }
-                        >
-                          Marcar como leída
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                )
-              })}
+                            {isPendingInternalInvitation && (
+                              <button
+                                type="button"
+                                disabled={respondingId === notification._id}
+                                onClick={() =>
+                                  handleInvitationResponse(
+                                    notification,
+                                    'rejected'
+                                  )
+                                }
+                              >
+                                Rechazar
+                              </button>
+                            )}
+                          </>
+                        )}
+
+                        {!notification.isRead && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleMarkAsRead(notification._id)
+                            }
+                          >
+                            Marcar como leída
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
             </div>
           )}
         </section>
